@@ -7,6 +7,8 @@ import steve from '../assets/about/steve.jpg';
 import rebeca from '../assets/about/rebeca.jpg';
 import traci from '../assets/about/traci.png';
 import becca from '../assets/about/becca.jpg';
+import heather from '../assets/about/heather.jpg';
+import owen from '../assets/about/owen.jpg';
 import ScrollToTop from "./ScrollToTop";
 
 const boardBios = {
@@ -27,6 +29,23 @@ When she’s not reading the rule book, she spends her time doing CrossFit and s
   becca: `Becca has been a participant in the GRSL since 2021. She joined as a player for Mondial FC and later moved up to captaining the team. She was elected to the board in 2023 and is the Team and Player Relations member; she connects with new players and captains, helps onboard those in new leadership roles, and runs the biannual recruitment scrimmage.
 Becca joined the league looking to play soccer and meet new people, and along the way found a community of like minded individuals who are not only passionate about soccer, but about inclusiveness, respect, and diversity. In her free time, Becca fosters cats through the Humane Society and listens to true crime podcasts.
 `,
+  owen: `Owen has an all-encompassing addiction for soccer.
+The banks of Pennsylvania's Susquehanna River raised Owen in a soccer desert. The nearest semi-professional club played over an hour away in the Keystone capital, the Harrisburg Heat. The desert formed a never-quenched thirst for soccer.
+Through FIFA 14 and NBC's EPL TV deal, he discovered Pochettino's Spurs. Unfortunately, he never looked back. His  third monitor at work probably has a soccer match running.
+Having both coached and played soccer, he tortures his loved ones with his internal soccer-obsessed monologue.
+The GRSL has provided him a community to highlight, cherish and foster in these frantic times. He does his best to return the favor.
+
+Favorite Media right now: The Boondocks, The Wire, Hacks, Project Hail Mary, Todos Los Dias Todo El Dia, FKA Twigs
+ 
+All Time Fav Match:
+Miracle in the Meadowlands 2, Chelsa vs Tottenham (Ange - Nov '23)`,
+ heather: `Heather joined GRSL in 2009, originally playing in the former Women’s League. The following year, she joined No Idea, and in 2012 she became the team captain—a role she proudly held until this fall. She recently stepped away from the captain position to take on a new challenge as GRSL Secretary, where she hopes to help strengthen the league’s organization, communication, and overall efficiency.
+
+Heather brings years of leadership and board experience to the role. She has served with local nonprofit youth sports organizations through her son’s soccer and lacrosse teams and has more than 10 years of experience serving on Boards of Directors at the local, state, and national levels with the Gainesville-Alachua County Association of REALTORS®️ (GACAR), Florida Realtors®️, and the National Association of REALTORS®️ (NAR).
+
+She hopes to use that experience to improve communication between GRSL members and the Board, streamline processes, and help the league continue to grow and move forward.
+
+When she’s not doing something soccer-related, you’ll most likely find Heather on the golf course or traveling and exploring somewhere new.`
 }
 
 export default function BoardBios() {
@@ -46,6 +65,8 @@ export default function BoardBios() {
         <BoardMemberBio name="Rebeca Denahan" role="Treasurer" imageSrc={rebeca} bio={boardBios.rebeca} /> 
         <BoardMemberBio name="Becca Antelis" role="Team and Player Relations" imageSrc={becca} bio={boardBios.becca} />
         <BoardMemberBio name="Traci Ball" role="Disciplinary Chair" imageSrc={traci} bio={boardBios.traci} />
+        <BoardMemberBio name="Heather Swanson" role="Secretary" imageSrc={heather} bio={boardBios.heather} />
+        <BoardMemberBio name="Owen Leason" role="Marketing & Communications" imageSrc={owen} bio={boardBios.owen} />
       </Box>
     </Container>
     <Footer />

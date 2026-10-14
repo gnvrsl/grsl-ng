@@ -9,6 +9,8 @@ import steve from '../assets/about/steve.jpg';
 import rebeca from '../assets/about/rebeca.jpg';
 import traci from '../assets/about/traci.png';
 import becca from '../assets/about/becca.jpg';
+import heather from '../assets/about/heather.jpg';
+import owen from '../assets/about/owen.jpg';
 import BoardMember from './BoardMember';
 
 
@@ -171,6 +173,8 @@ export default function Info() {
           <BoardMember name="Rebeca Denahan" role="Treasurer" imageSrc={rebeca} /> 
           <BoardMember name="Becca Antelis" role="Team and Player Relations" imageSrc={becca} />
           <BoardMember name="Traci Ball" role="Disciplinary Chair" imageSrc={traci} />
+          <BoardMember name="Heather Swanson" role="Secretary" imageSrc={heather} />
+          <BoardMember name="Owen Leason" role="Marketing & Communications" imageSrc={owen} />
         </Box>
       </Container>
     </Box>
