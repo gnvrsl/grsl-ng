@@ -10,75 +10,110 @@ import {
   Select,
   SelectChangeEvent
 } from '@mui/material';
-import { useState } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import GameLine from './GameLine';
 import LiningLine from './LiningLine';
 import Footer from './Footer';
 import { useLoaderData } from 'react-router-dom';
 
 
+const INITIAL_BEFORE = 4;
+const INITIAL_AFTER = 8;
+const PAGE = 8;
+
+type DayGroup = { key: string, date: Date, items: (Game | FieldLining)[] };
+
+const dateKey = (d: Date) => d.toISOString().substring(0, 10);
+const formatDate = (d: Date) =>
+  d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+
 export default function Schedule() {
   const grslData = useLoaderData() as LeagueData;
   const [division, setDivision] = useState('');
-  const [year, setYear] = useState("This Week");
+  const [year, setYear] = useState("All");
   const [team, setTeam] = useState('');
+  const [before, setBefore] = useState(INITIAL_BEFORE);
+  const [after, setAfter] = useState(INITIAL_AFTER);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const ready = useRef(false);
 
-  let searchYear = year;
-  if (year == "This Week") {
-    searchYear = new Date().getFullYear().toString();
-  }
+  const groups = useMemo(() => {
+    let games: Game[] = Object.values(grslData.seasons)
+      .filter(s => year == "All" || s.end.getFullYear().toString() == year)
+      .flatMap(s => s.games);
+    let lining: FieldLining[] = grslData.fieldLining.filter(
+      fl => year == "All" || fl.date.getFullYear().toString() == year);
 
-  const seasons = Object.values(grslData.seasons).filter(s => s.end.getFullYear().toString() == searchYear);  
-  let games = seasons.map(s => s.games).reduce((prev, cur) => prev.concat(cur));
-  games.sort((g1, g2) => g1.date < g2.date ? -1 : 1);
-
-  if (division) {
-    games = games.filter((g) => g.division == division);
-  }
-
-  const yearTeams = games.map(g => g.homeTeam).concat(games.map(g => g.awayTeam));
-  let teamOptions = [...new Map(yearTeams.map(item => [item._id, item])).values()];
-  teamOptions.sort((t1, t2) => t1.name < t2.name ? -1 : 1);
-
-  const nextSunday = new Date();
-  nextSunday.setDate(nextSunday.getDate() + (7 - nextSunday.getDay()));
-  nextSunday.setHours(0, 0, 0, 0);
-
-  if (year == "This Week") {
-    // filter games to match most recent play date from grslData.playDates and next play date from grslData.playDates
-
-    const today = new Date();
-
-    let previousPlayDateGames: Game[] = [];
-    const previousPlayDates = Object.values(grslData.playDates).filter(pd => pd.date < today);
-    if (previousPlayDates.length > 0) {
-      previousPlayDates.sort((pd1, pd2) => pd1.date < pd2.date ? 1 : -1);
-      const previousPlayDate = previousPlayDates[0];
-      previousPlayDateGames = games.filter(g => g.playDate._id == previousPlayDate._id);
+    if (division) {
+      games = games.filter(g => g.division == division);
+    }
+    if (team) {
+      const teamId = parseInt(team);
+      games = games.filter(g => g.homeTeam._id == teamId || g.awayTeam._id == teamId);
+      lining = lining.filter(l => l.team1._id == teamId || l.team2?._id == teamId);
     }
 
-    let nextPlayDateGames: Game[] = [];
-    const playDates = Object.values(grslData.playDates).filter(pd => pd.date >= today);
-    if (playDates.length > 0) {
-      playDates.sort((pd1, pd2) => pd1.date < pd2.date ? -1 : 1);
-      const nextPlayDate = playDates[0];
-      nextPlayDateGames = games.filter(g => g.playDate._id == nextPlayDate._id);
-    }
+    const items: (Game | FieldLining)[] = [...games, ...lining];
+    items.sort((i1, i2) => i1.date < i2.date ? -1 : 1);
+    const byKey = new Map<string, DayGroup>();
+    items.forEach(i => {
+      const key = dateKey(i.date);
+      if (!byKey.has(key)) {
+        byKey.set(key, { key, date: i.date, items: [] });
+      }
+      byKey.get(key)!.items.push(i);
+    });
+    return [...byKey.values()];
+  }, [grslData, year, division, team]);
 
-    games = previousPlayDateGames.concat(nextPlayDateGames);
-  }
+  // Focus on the first day of the current week (weeks start on Sunday) or later
+  const anchor = useMemo(() => {
+    const weekStart = new Date();
+    weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+    weekStart.setHours(0, 0, 0, 0);
+    const idx = groups.findIndex(g => g.date >= weekStart);
+    return idx < 0 ? Math.max(groups.length - 1, 0) : idx;
+  }, [groups]);
 
-  // Find concurrent lining dates
-  let lining = grslData.fieldLining.filter(fl => fl.date >= games[0]?.date && fl.date <= games[games.length - 1]?.date);
+  const teamOptions = useMemo(() => {
+    const teams = Object.values(grslData.seasons)
+      .filter(s => year == "All" || s.end.getFullYear().toString() == year)
+      .flatMap(s => s.games)
+      .flatMap(g => [g.homeTeam, g.awayTeam]);
+    const opts = [...new Map(teams.map(t => [t._id, t])).values()];
+    opts.sort((t1, t2) => t1.name < t2.name ? -1 : 1);
+    return opts;
+  }, [grslData, year]);
 
-  if (team) {
-    const teamId = parseInt(team);
-    games = games.filter((g) => g.homeTeam._id == teamId || g.awayTeam._id == teamId);
-    lining = lining.filter((l) => l.team1._id == teamId || l.team2?._id == teamId);
-  }
+  // Reset the window and re-focus the current week whenever the filters change
+  useLayoutEffect(() => {
+    ready.current = false;
+    setBefore(INITIAL_BEFORE);
+    setAfter(INITIAL_AFTER);
+    anchorRef.current?.scrollIntoView({ block: 'start' });
+    const t = setTimeout(() => { ready.current = true; }, 100);
+    return () => clearTimeout(t);
+  }, [groups]);
 
-  let gamesLining: (Game|FieldLining)[] = [...games, ...lining];
-  gamesLining.sort((g1, g2) => g1.date < g2.date ? -1 : 1);
+  useEffect(() => {
+    const observe = (el: HTMLElement | null, onHit: () => void) => {
+      if (!el) return null;
+      const obs = new IntersectionObserver(entries => {
+        if (ready.current && entries.some(e => e.isIntersecting)) onHit();
+      }, { rootMargin: '400px' });
+      obs.observe(el);
+      return obs;
+    };
+    const top = observe(topRef.current, () => setBefore(b => b + PAGE));
+    const bottom = observe(bottomRef.current, () => setAfter(a => a + PAGE));
+    return () => { top?.disconnect(); bottom?.disconnect(); };
+  }, [groups, before, after]);
+
+  const startIdx = Math.max(0, anchor - before);
+  const endIdx = Math.min(groups.length, anchor + after);
+  const visible = groups.slice(startIdx, endIdx);
 
   const handleDivChange = (event: SelectChangeEvent) => {
     setDivision(event.target.value);
@@ -92,8 +127,6 @@ export default function Schedule() {
     setTeam(event.target.value);
   }
 
-  let previousPd = grslData.playDates[1];
-  
   return(
     <>
       <Box
@@ -107,7 +140,7 @@ export default function Schedule() {
           }}
         >
           <Box sx={{typography: 'h3', color: 'primary.main'}}>Schedule</Box>
-          <Box sx={{ display: 'flex', flexDirection: 'row'}}>
+          <Box sx={{ display: 'flex', flexDirection: 'row', position: 'sticky', top: 80, zIndex: 1, bgcolor: 'background.default', pb: 1 }}>
             <FormControl variant="standard" sx={{m: 1, minWidth: 80}}>
               <InputLabel id="year-label">Year</InputLabel>  
               <Select
@@ -116,10 +149,7 @@ export default function Schedule() {
                 value={year}
                 onChange={handleYearChange}
               >
-                <MenuItem value="This Week">This Week</MenuItem>
-                { grslData.years.map(y => 
-                  <MenuItem key={y} value={y}>{y}</MenuItem>
-                )}
+                <MenuItem value="All">All</MenuItem>
                 { grslData.years.map(y => 
                   <MenuItem key={y} value={y}>{y}</MenuItem>
                 )}
@@ -154,54 +184,33 @@ export default function Schedule() {
               </Select>
             </FormControl> 
           </Box>
-          { games.length == 0 ? <Box sx={{typography: 'h5', mt: 3}}>No games sheduled</Box> : null }
-          { gamesLining.map(gameOrLining => {
-            const isGame = !! (gameOrLining as Game).homeTeam;
-            if (isGame) {
-              const game = gameOrLining as Game;
-              const printDate = game.playDate._id != previousPd._id;
-              let printMissingSunday = false;
-              if (printDate) {
-                if (previousPd.date < nextSunday && game.playDate.date > nextSunday) {
-                  printMissingSunday = true;
+          { groups.length == 0 ? <Box sx={{typography: 'h5', mt: 3}}>No games scheduled</Box> : null }
+          { startIdx > 0 ? <div ref={topRef} style={{ height: 1 }} /> : null }
+          { visible.map((group, i) => (
+            <React.Fragment key={group.key}>
+              <Box
+                sx={{typography: 'h5', mt: 3, scrollMarginTop: 170}}
+                id={group.key}
+                ref={startIdx + i == anchor ? anchorRef : undefined}
+              >
+                {formatDate(group.date)}
+              </Box>
+              { group.items.map((item, j) => {
+                if ((item as Game).homeTeam) {
+                  const game = item as Game;
+                  return (
+                    <React.Fragment key={game._id}>
+                      { j > 0 ? <Divider /> : null }
+                      <GameLine game={game}></GameLine>
+                    </React.Fragment>
+                  );
                 }
-                previousPd = game.playDate;
-              }
-              return (
-              <React.Fragment key={game._id}>
-                { printMissingSunday ?
-                  <Box sx={{typography: 'h5', mt: 3}} id={nextSunday.toISOString().substring(0, 10)}>
-                    {nextSunday.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric"})} - 
-                    No games scheduled
-                  </Box> : null
-                }
-                { printDate ? 
-                  <Box sx={{typography: 'h5', mt: 3}} id={game.date.toISOString().substring(0, 10)}>
-                    {game.date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric"})}
-                  </Box> :
-                  <Divider />
-                }
-                <GameLine game={game}></GameLine>
-              </React.Fragment>
-              )
-            } else {
-              const lining = gameOrLining as FieldLining;
-              return (
-                <React.Fragment key={lining._id}>
-                  <Box sx={{typography: 'h5', mt: 3}} id={lining.date.toISOString().substring(0, 10)}>
-                    {lining.date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric"})}
-                  </Box>
-                  <LiningLine lining={lining} />
-                </React.Fragment>
-              )
-            }
-          })}
-          { previousPd.date < nextSunday && year == 'This Week' ?
-            <Box sx={{typography: 'h5', mt: 3}} id={nextSunday.toISOString().substring(0, 10)}>
-              {nextSunday.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric"})} - 
-              No games scheduled
-            </Box> : null
-        }
+                const lining = item as FieldLining;
+                return <LiningLine key={lining._id} lining={lining} />;
+              })}
+            </React.Fragment>
+          ))}
+          { endIdx < groups.length ? <div ref={bottomRef} style={{ height: 1 }} /> : null }
         </Container>
       </Box>
       <Footer />
